@@ -5,12 +5,14 @@ plugins {
 
 android {
     namespace = "cc.cloudshift.canblinker"
-    compileSdk = 34
+    compileSdk = 36
+    // Pinned to a build-tools version already on disk, so no extra SDK download.
+    buildToolsVersion = "36.1.0"
 
     defaultConfig {
         applicationId = "cc.cloudshift.canblinker"
         minSdk = 26          // TYPE_APPLICATION_OVERLAY + notification channels require API 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
     }

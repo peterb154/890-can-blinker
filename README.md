@@ -68,9 +68,10 @@ The two services share nothing directly: the overlay only *reads*
 3. Build the APK: `Build → Build Bundle(s)/APK(s) → Build APK(s)`.
    Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-> **JDK note:** Android Gradle Plugin 8.5 needs **JDK 17**. Android Studio ships
-> its own JDK 17, so use it. (Your system `java` is 26, which AGP 8.5 rejects —
-> don't build from the command line with that.)
+> **JDK note:** This project uses Android Gradle Plugin 8.13 (Gradle 8.13,
+> Kotlin 2.2, compile/target SDK 36). AGP needs **JDK 17+**; Android Studio ships
+> its own JDK (21), so use it. Don't build from the command line with your system
+> `java` (26) — it isn't a tested AGP JDK.
 
 **Command line:** Once Android Studio has generated `gradle/wrapper/gradle-wrapper.jar`
 (or if you have Gradle installed, run `gradle wrapper` once), you can:
