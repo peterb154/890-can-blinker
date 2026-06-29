@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ===================== Bluetooth ===================== -->
+    <!-- Android 12+ (API 31+): runtime permission, requested at startup.
+         We only talk to an already-paired (bonded) device, so we declare
+         neverForLocation to opt out of the location-derivation requirement. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_CONNECT"
+        android:usesPermissionFlags="neverForLocation" />
+
+    <!-- Android 11 and below (API <= 30): legacy Bluetooth permissions.
+         maxSdkVersion stops them being requested on newer devices. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+
+    <!-- ===================== Foreground service ===================== -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- ===================== Overlay (Phase 2) ===================== -->
+    <!-- SYSTEM_ALERT_WINDOW is a special permission: it is NOT granted by the
+         install or a runtime dialog. The user must enable "Display over other
+         apps" for this app in system Settings. The app deep-links them there. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="true" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Owns the Bluetooth RFCOMM connection, frame parsing and session
+             logging. Runs as a foreground service so the OS does not kill it
+             while the screen is off / DMD2 is in the foreground. -->
+        <service
+            android:name=".service.CanConnectionService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Owns the WindowManager floating overlay. Independent of the
+             connection service: it only reads decoded signals. -->
+        <service
+            android:name=".service.OverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="can_overlay" />
+        </service>
+
+    </application>
+
+</manifest>

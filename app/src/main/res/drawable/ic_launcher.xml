@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#101418" android:pathData="M0,0 H48 V48 H0 Z" />
+    <!-- Two opposing turn arrows = the blinker theme. -->
+    <path android:fillColor="#39FF14"
+        android:pathData="M22,14 L22,18 L30,18 L30,22 L22,22 L22,26 L14,20 Z" />
+    <path android:fillColor="#39FF14"
+        android:pathData="M26,22 L26,26 L18,26 L18,30 L26,30 L26,34 L34,28 Z" />
+</vector>
