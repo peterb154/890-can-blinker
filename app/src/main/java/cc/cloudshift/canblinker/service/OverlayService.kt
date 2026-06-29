@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
+import android.widget.Toast
 import cc.cloudshift.canblinker.R
 import cc.cloudshift.canblinker.core.CanRepository
 import cc.cloudshift.canblinker.decoder.SignalTable
@@ -24,11 +25,17 @@ import kotlin.math.abs
 /**
  * PHASE 2 — floating overlay drawn over DMD2 with TYPE_APPLICATION_OVERLAY.
  *
- * This is a working skeleton: it draws draggable left/right blinker arrows and
- * blinks them at the flash cadence whenever CanRepository reports the blinker
- * signals as on. It is fully independent of the connection service — it only
- * *reads* decoded signals. The moment you add BLINKER_LEFT/RIGHT to SignalTable,
- * this lights up with zero changes here.
+ * This is a working skeleton: it draws left/right blinker arrows and blinks them
+ * at the flash cadence whenever CanRepository reports the blinker signals as on.
+ * It is fully independent of the connection service — it only *reads* decoded
+ * signals. The moment you add BLINKER_LEFT/RIGHT to SignalTable, this lights up
+ * with zero changes here.
+ *
+ * Two modes:
+ *  - Placement (on start): dim ghost arrows, drag to position. Long-press to lock.
+ *  - Locked: arrows fully hidden until a blinker fires, and the window is
+ *    touch-transparent so DMD2 receives every tap. Toggle the overlay off/on
+ *    from the app to return to placement mode.
  *
  * Start it with: startService(Intent(ctx, OverlayService::class.java))
  * Stop  it with: stopService(...) — see MainActivity's overlay toggle.
@@ -47,6 +54,10 @@ class OverlayService : Service() {
 
     // Drives the on/off blink animation independent of CAN cadence.
     private var blinkOn = false
+
+    // Placement mode (false) lets you see/drag the dim ghost; locked (true)
+    // hides it when idle and passes touches through to whatever's underneath.
+    private var locked = false
 
     private val poll = object : Runnable {
         override fun run() {
@@ -121,13 +132,18 @@ class OverlayService : Service() {
         overlay = null
     }
 
-    /** Drag-to-move: track finger and update window x/y. */
+    /**
+     * Placement-mode touch handling: drag to move, long-press to lock.
+     * Once locked the window is FLAG_NOT_TOUCHABLE, so this listener stops
+     * firing entirely (touches pass straight through to DMD2).
+     */
     private fun attachDragHandler(view: View) {
         var startX = 0
         var startY = 0
         var touchX = 0f
         var touchY = 0f
         var dragging = false
+        val longPress = Runnable { lock() }
 
         view.setOnTouchListener { v, event ->
             when (event.action) {
@@ -137,24 +153,50 @@ class OverlayService : Service() {
                     touchX = event.rawX
                     touchY = event.rawY
                     dragging = false
+                    ui.postDelayed(longPress, LONG_PRESS_MS)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - touchX).toInt()
                     val dy = (event.rawY - touchY).toInt()
-                    if (abs(dx) > TOUCH_SLOP || abs(dy) > TOUCH_SLOP) dragging = true
+                    if (abs(dx) > TOUCH_SLOP || abs(dy) > TOUCH_SLOP) {
+                        dragging = true
+                        ui.removeCallbacks(longPress) // moving isn't a long-press
+                    }
                     lp.x = startX + dx
                     lp.y = startY + dy
                     windowManager.updateViewLayout(view, lp)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    ui.removeCallbacks(longPress)
                     if (!dragging) v.performClick()
                     true
                 }
-                else -> false
+                else -> {
+                    ui.removeCallbacks(longPress)
+                    false
+                }
             }
         }
+    }
+
+    /**
+     * Lock the overlay in place: hide it whenever no blinker is active and make
+     * the window touch-transparent so DMD2 receives every tap. To reposition,
+     * toggle the overlay off/on from the app (it restarts in placement mode).
+     */
+    private fun lock() {
+        if (locked) return
+        locked = true
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        overlay?.let { windowManager.updateViewLayout(it, lp) }
+        applyBlink()
+        Toast.makeText(
+            this,
+            "Overlay locked — hidden until a blinker fires. Toggle Overlay off/on to move it.",
+            Toast.LENGTH_LONG,
+        ).show()
     }
 
     private fun overlayType(): Int =
@@ -176,10 +218,21 @@ class OverlayService : Service() {
         applyBlink()
     }
 
-    /** Visible only when active AND in the "on" half of the blink cycle. */
     private fun applyBlink() {
-        leftArrow?.alpha = if (leftActive && blinkOn) 1f else INACTIVE_ALPHA
-        rightArrow?.alpha = if (rightActive && blinkOn) 1f else INACTIVE_ALPHA
+        leftArrow?.alpha = arrowAlpha(leftActive)
+        rightArrow?.alpha = arrowAlpha(rightActive)
+    }
+
+    /**
+     * Alpha for one arrow given its active state, the blink phase, and the mode:
+     *  - active + "on" phase  -> fully opaque (the flash)
+     *  - locked, otherwise    -> fully hidden (0) so DMD2 shows through cleanly
+     *  - unlocked, otherwise  -> dim ghost, so you can see + drag it while placing
+     */
+    private fun arrowAlpha(active: Boolean): Float = when {
+        active && blinkOn -> 1f
+        locked -> 0f
+        else -> INACTIVE_ALPHA
     }
 
     // ----------------------- foreground notification -----------------------
@@ -212,5 +265,6 @@ class OverlayService : Service() {
         private const val BLINK_MS = 350L         // flash cadence (~1.4 Hz, KTM-ish)
         private const val INACTIVE_ALPHA = 0.12f  // dim ghost when off, for placement
         private const val TOUCH_SLOP = 12
+        private const val LONG_PRESS_MS = 500L    // hold this long to lock placement
     }
 }

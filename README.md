@@ -175,10 +175,18 @@ Rebuild — the overlay arrows now blink for real. No other code changes.
 ## Phase 2: the overlay
 
 Tap **Overlay** in the app. First time, it sends you to enable *Display over
-other apps*; flip it on and tap **Overlay** again. Dim ghost arrows appear over
-whatever's on screen (including DMD2). **Drag them** to reposition. They light up
-and flash at the blinker cadence whenever `blinker_left` / `blinker_right` read
-non-zero — i.e. as soon as you've added the PID above.
+other apps*; flip it on and tap **Overlay** again. The overlay has two modes:
+
+- **Placement** (how it starts): dim ghost arrows you can see and **drag** to
+  position over DMD2.
+- **Locked**: **long-press** the overlay to lock it. Now the arrows are
+  **completely hidden** until a blinker fires, and the window is
+  touch-transparent so DMD2 receives every tap. When a blinker is active, the
+  matching arrow flashes at the cadence; otherwise nothing is drawn.
+
+To reposition later, toggle **Overlay** off then on — it returns to placement
+mode. Arrows light up only when `blinker_left` / `blinker_right` read non-zero,
+i.e. as soon as you've added the PID above.
 
 Adding more widgets later (gear, RPM redline flasher, coolant) is the same
 pattern: add a `SignalSpec` to the table, read `CanRepository.signal("name")`
